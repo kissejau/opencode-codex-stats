@@ -185,6 +185,36 @@ test("request failures return unavailable or stale cached usage and respect retr
   assert.equal(calls, 3)
 })
 
+test("a failed refresh stays stale for ordinary readers until a later refresh succeeds", async (t) => {
+  let now = 1_700_000_000_000
+  t.mock.method(Date, "now", () => now)
+  let calls = 0
+  const api = await server(t, async () => {
+    calls++
+    return calls === 2 ? new Response(null, { status: 503 }) : usageResponse(calls * 10)
+  })
+
+  assert.equal((await api.read()).status, "ready")
+  now += 5_000
+  assert.equal((await api.read({ refresh: true, pollIntervalSeconds: 5 })).status, "stale")
+  const cached = await api.read()
+  assert.equal(cached.status, "stale")
+  assert.equal(cached.hourly.usedPercent, 10)
+  now += 5_000
+  assert.equal((await api.read({ refresh: true, pollIntervalSeconds: 5 })).status, "ready")
+  assert.equal((await api.read()).hourly.usedPercent, 30)
+})
+
+test("a refresh throttled after a successful request keeps the cached data ready", async (t) => {
+  let now = 1_700_000_000_000
+  t.mock.method(Date, "now", () => now)
+  const api = await server(t, async () => usageResponse(10))
+
+  assert.equal((await api.read()).status, "ready")
+  now += 4_999
+  assert.equal((await api.read({ refresh: true, pollIntervalSeconds: 5 })).status, "ready")
+})
+
 test("parallel requests share a single fetch and receive the same usage", async (t) => {
   const request = deferred()
   const started = deferred()
