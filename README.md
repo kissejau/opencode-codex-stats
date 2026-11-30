@@ -88,6 +88,13 @@ Use Node.js 24 or newer for development. Run `npm ci`, `npm run typecheck`, and
 `npm test`. Develop changes in a `feature/...` or `fix/...`
 branch and submit a pull request to `main`.
 
+To manually check live OAuth, install the plugin, restart OpenCode, and connect
+OpenAI through `/connect` using a supported legacy Codex method. Open a session
+with an OpenAI model and a visible sidebar, then confirm the Codex panel shows
+usage percentages and any available reset information rather than an error.
+This uses the real account and usage endpoint; never share OAuth tokens or account
+IDs when reporting the result. Automated tests use a controlled response instead.
+
 For a release, check the tests and package contents with `npm test` and
 `npm pack --dry-run`, tag the reviewed commit on `main`, and publish that
 version to npm.

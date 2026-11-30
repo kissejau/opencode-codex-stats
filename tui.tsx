@@ -53,7 +53,7 @@ export default Plugin.define({
       },
     })
 
-    const poll = createPollScheduler(() => void refresh.refresh(true))
+    const poll = createPollScheduler((force) => refresh.refresh(force))
     function restartPoll(intervalSeconds = currentSettings().pollIntervalSeconds) {
       poll.restart(intervalSeconds)
     }
@@ -66,7 +66,6 @@ export default Plugin.define({
       const nextInterval = currentSettings().pollIntervalSeconds
       if (nextInterval !== previousInterval) {
         restartPoll(nextInterval)
-        void refresh.refresh(true)
       }
     }
 
@@ -184,7 +183,8 @@ export default Plugin.define({
                 <text fg={ctx.theme.text.muted}>{limits.availableResets ?? "—"}</text>
               </box>
             </Show>
-            <Show when={(currentSettings().showHourly || currentSettings().showWeekly) && !limits.hourly && !limits.weekly}>
+            <Show when={(currentSettings().showHourly || currentSettings().showWeekly || currentSettings().showResetCredits) &&
+              ((limits.status === "stale" && limits.message) || (!limits.hourly && !limits.weekly))}>
               <text fg={ctx.theme.text.muted}>{limits.message ?? "Loading…"}</text>
             </Show>
           </box>
@@ -201,12 +201,11 @@ export default Plugin.define({
         draft.availableResets = undefined
         draft.message = undefined
       })
-      void refresh.refresh(true)
+      void poll.refresh()
     })
 
     restartPoll()
     const clock = setInterval(() => updateLimits((draft) => { draft.now = Date.now() }), 60_000)
-    void refresh.refresh()
 
     return () => {
       refresh.dispose()

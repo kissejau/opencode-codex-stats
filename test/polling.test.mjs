@@ -17,12 +17,39 @@ test("server request interval accepts five seconds and preserves the 15-second l
   assert.equal(polling.requestIntervalSeconds({ pollIntervalSeconds: 6 }), 15)
 })
 
-test("poll scheduler replaces the old timer with the saved interval and invokes refresh", () => {
+test("poll scheduler waits for the initial request before starting its interval", async () => {
   const scheduled = []
-  const cleared = []
+  let finish
   let refreshes = 0
   const scheduler = polling.createPollScheduler(
-    () => { refreshes += 1 },
+    () => { refreshes += 1; return new Promise((resolve) => { finish = resolve }) },
+    (callback, delay) => {
+      const timer = { callback, delay }
+      scheduled.push(timer)
+      return timer
+    },
+    () => {},
+  )
+
+  scheduler.restart(5)
+  assert.equal(scheduled.length, 0)
+  assert.equal(refreshes, 1)
+  finish()
+  await new Promise(setImmediate)
+  assert.equal(scheduled[0].delay, 5_000)
+  scheduler.dispose()
+})
+
+test("interval changes serialize refreshes and disposal prevents further scheduling", async () => {
+  const scheduled = []
+  const cleared = []
+  const pending = []
+  const forces = []
+  const scheduler = polling.createPollScheduler(
+    (force) => {
+      forces.push(force)
+      return new Promise((resolve) => pending.push(resolve))
+    },
     (callback, delay) => {
       const timer = { callback, delay }
       scheduled.push(timer)
@@ -32,14 +59,28 @@ test("poll scheduler replaces the old timer with the saved interval and invokes 
   )
 
   scheduler.restart(90)
-  const savedSettings = normalizeSettings({ pollIntervalSeconds: 5 })
-  scheduler.restart(savedSettings.pollIntervalSeconds)
-  assert.equal(scheduled[0].delay, 90_000)
-  assert.equal(scheduled[1].delay, 5_000)
+  scheduler.restart(normalizeSettings({ pollIntervalSeconds: 5 }).pollIntervalSeconds)
+  assert.deepEqual(forces, [false])
+  assert.equal(scheduled.length, 0)
+  pending.shift()()
+  await new Promise(setImmediate)
+  assert.deepEqual(forces, [false, true])
+  assert.equal(scheduled.length, 0)
+  pending.shift()()
+  await new Promise(setImmediate)
+  assert.equal(scheduled[0].delay, 5_000)
+  scheduler.restart(15)
   assert.deepEqual(cleared, [scheduled[0]])
+  assert.deepEqual(forces, [false, true, true])
+  pending.shift()()
+  await new Promise(setImmediate)
+  assert.equal(scheduled[1].delay, 15_000)
   scheduled[1].callback()
-  assert.equal(refreshes, 1)
-
+  assert.deepEqual(forces, [false, true, true, true])
   scheduler.dispose()
-  assert.deepEqual(cleared, scheduled)
+  pending.shift()()
+  await new Promise(setImmediate)
+  assert.equal(scheduled.length, 2)
+  scheduler.restart(15)
+  assert.equal(forces.length, 4)
 })

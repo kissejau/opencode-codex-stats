@@ -14,6 +14,7 @@ export default Plugin.define({
     let accountKey: string | undefined
     let generation = 0
     let lastAttempt = 0
+    let lastAttemptFailed = false
     let pending: Promise<UsageSnapshot> | undefined
 
     const accountChanged = () => ({ status: "unavailable" as const, message: "OpenAI account changed; refreshing limits" })
@@ -68,13 +69,16 @@ export default Plugin.define({
           cache = undefined
           pending = undefined
           lastAttempt = 0
+          lastAttemptFailed = false
           accountKey = key
           generation++
         }
 
         const requestedGeneration = generation
         if (cache && Date.now() - cache.checkedAt < CACHE_MS && !requestInput?.refresh) {
-          return { status: "ready", ...cache }
+          return lastAttemptFailed
+            ? { status: "stale", ...cache, message: "Could not refresh Codex limits" }
+            : { status: "ready", ...cache }
         }
         if (pending) {
           try {
@@ -91,7 +95,9 @@ export default Plugin.define({
         const now = Date.now()
         if (!isPollDue(lastAttempt, now, pollIntervalSeconds)) {
           return cache
-            ? { status: "stale", ...cache, message: "Waiting to retry Codex limits" }
+            ? lastAttemptFailed
+              ? { status: "stale", ...cache, message: "Waiting to retry Codex limits" }
+              : { status: "ready", ...cache }
             : { status: "unavailable", message: "Waiting to retry Codex limits" }
         }
 
@@ -109,9 +115,15 @@ export default Plugin.define({
 
           const snapshot = parseUsage(await response.json(), Date.now())
           if (!snapshot) throw new Error("Codex usage response had no supported windows")
-          if (generation === requestedGeneration) cache = snapshot
+          if (generation === requestedGeneration) {
+            cache = snapshot
+            lastAttemptFailed = false
+          }
           return snapshot
-        })()
+        })().catch((error) => {
+          if (generation === requestedGeneration) lastAttemptFailed = true
+          throw error
+        })
         pending = request
 
         try {
