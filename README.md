@@ -1,8 +1,9 @@
 # OpenCode Codex Stats
 
-Show Codex usage limits in the OpenCode terminal sidebar.
+An OpenCode V2 plugin that shows Codex usage limits, remaining quota, and
+reset times in the terminal sidebar.
 
-- Remaining usage for the short and weekly windows, reset countdowns, and available reset credits.
+- Remaining usage for the five-hour and weekly windows, reset countdowns, and available reset credits.
 - Configurable display and refresh interval via `/codex-stats`.
 
 ## Requirements
