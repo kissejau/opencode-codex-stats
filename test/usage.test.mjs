@@ -3,6 +3,33 @@ import test from "node:test"
 
 const usage = await import("../usage.ts")
 
+test("limit notifications follow color thresholds once per window and reset", () => {
+  const notifications = usage.createUsageNotifications()
+  const read = (hourly, weekly, status = "ready") => notifications.check({
+    status,
+    ...(hourly === undefined ? {} : { hourly: { usedPercent: 100 - hourly } }),
+    ...(weekly === undefined ? {} : { weekly: { usedPercent: 100 - weekly } }),
+  })
+
+  assert.deepEqual(read(61, 61), [])
+  assert.deepEqual(read(60, 30), [
+    { window: "hourly", remaining: 60, variant: "warning" },
+    { window: "weekly", remaining: 30, variant: "error" },
+  ])
+  assert.deepEqual(read(59, 29), [])
+  assert.deepEqual(read(30, 0), [{ window: "hourly", remaining: 30, variant: "error" }])
+  assert.deepEqual(read(0, 0), [])
+  assert.deepEqual(read(100, 100, "stale"), [])
+  assert.deepEqual(read(0, 0), [])
+  assert.deepEqual(read(100, 100), [])
+  assert.deepEqual(read(29, 59), [
+    { window: "hourly", remaining: 29, variant: "error" },
+    { window: "weekly", remaining: 59, variant: "warning" },
+  ])
+  notifications.reset()
+  assert.deepEqual(read(29, undefined), [{ window: "hourly", remaining: 29, variant: "error" }])
+})
+
 function deferred() {
   let resolve
   let reject

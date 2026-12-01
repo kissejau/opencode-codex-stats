@@ -72,6 +72,12 @@ Percentages and bars show remaining usage; countdowns show time until reset.
 Run `/codex-stats` to choose which rows to show and set the polling interval.
 The `hourly` row represents the five-hour window.
 
+Notifications are off by default and can be enabled in `/codex-stats`. The
+plugin shows a toast when either limit reaches 60% or 30% remaining, once per
+threshold until the quota resets. If both thresholds are crossed between polls,
+only the more urgent toast is shown. Alerts are checked at the polling interval
+and appear only while the OpenCode terminal interface is running.
+
 The plugin sends your OpenAI OAuth access token and account ID to
 `https://chatgpt.com/backend-api/wham/usage` to fetch usage data. This
 undocumented endpoint may change.

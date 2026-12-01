@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   showResetCountdown: true,
   showResetCredits: true,
   colorful: true,
+  notifications: false,
   pollIntervalSeconds: 90,
 })
 
@@ -19,6 +20,7 @@ export type Settings = {
   showResetCountdown: boolean
   showResetCredits: boolean
   colorful: boolean
+  notifications: boolean
   pollIntervalSeconds: number
 }
 
@@ -32,6 +34,7 @@ export function normalizeSettings(value: unknown): Settings {
     showResetCountdown: typeof saved.showResetCountdown === "boolean" ? saved.showResetCountdown : DEFAULT_SETTINGS.showResetCountdown,
     showResetCredits: typeof saved.showResetCredits === "boolean" ? saved.showResetCredits : DEFAULT_SETTINGS.showResetCredits,
     colorful: typeof saved.colorful === "boolean" ? saved.colorful : DEFAULT_SETTINGS.colorful,
+    notifications: typeof saved.notifications === "boolean" ? saved.notifications : DEFAULT_SETTINGS.notifications,
     pollIntervalSeconds: typeof saved.pollIntervalSeconds === "number" && POLL_INTERVAL_SECONDS.includes(saved.pollIntervalSeconds)
       ? saved.pollIntervalSeconds
       : DEFAULT_SETTINGS.pollIntervalSeconds,
