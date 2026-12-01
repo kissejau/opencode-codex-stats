@@ -63,6 +63,34 @@ export function usageTone(remaining: number, colorful = true) {
   return !colorful || remaining > 60 ? "normal" : remaining > 30 ? "warning" : "error"
 }
 
+export function createUsageNotifications() {
+  const states: Partial<Record<"hourly" | "weekly", { remaining: number; level: number }>> = {}
+  return {
+    check(result: UsageResult) {
+      const notifications: { window: "hourly" | "weekly"; remaining: number; variant: "warning" | "error" }[] = []
+      if (result.status !== "ready") return notifications
+      for (const window of ["hourly", "weekly"] as const) {
+        const value = result[window]
+        if (!value) continue
+        const remaining = remainingPercent(value.usedPercent)
+        const previous = states[window]
+        const level = usageTone(remaining)
+        const severity = level === "error" ? 2 : level === "warning" ? 1 : 0
+        const notified = previous && remaining <= previous.remaining ? previous.level : 0
+        if (severity > notified && level !== "normal") {
+          notifications.push({ window, remaining, variant: level })
+        }
+        states[window] = { remaining, level: Math.max(notified, severity) }
+      }
+      return notifications
+    },
+    reset() {
+      delete states.hourly
+      delete states.weekly
+    },
+  }
+}
+
 export function isOpenAISessionModel(sessionModel: { providerID?: string } | null | undefined, selectedModel: { providerID?: string } | null | undefined) {
   return (sessionModel?.providerID ?? selectedModel?.providerID) === "openai"
 }

@@ -5,6 +5,7 @@ import { createPollScheduler } from "./polling.ts"
 import { DEFAULT_SETTINGS, normalizeSettings, POLL_INTERVAL_SECONDS, type Settings } from "./settings.ts"
 import {
   createRefreshController,
+  createUsageNotifications,
   formatRemaining,
   isOpenAISessionModel,
   progressBar,
@@ -25,6 +26,7 @@ export default Plugin.define({
       initial: { ...DEFAULT_SETTINGS },
     })
     const currentSettings = () => normalizeSettings(settings)
+    const notifications = createUsageNotifications()
     const refresh = createRefreshController({
       read: async (force) =>
         await rpc.read(
@@ -35,6 +37,16 @@ export default Plugin.define({
           },
         ) as UsageResult,
       onResult: (result) => {
+        if (currentSettings().notifications) {
+          for (const notification of notifications.check(result)) {
+            const resetsAt = result[notification.window]?.resetsAt
+            ctx.ui.toast.show({
+              title: "Codex limits",
+              message: `${notification.window}: ${Math.round(notification.remaining)}% remaining${resetsAt === undefined ? "" : ` · resets in ${formatRemaining(resetsAt)}`}`,
+              variant: notification.variant,
+            })
+          }
+        }
         updateLimits((draft) => {
           draft.status = result.status
           draft.hourly = result.hourly
@@ -82,6 +94,7 @@ export default Plugin.define({
             { title: `Colorful: ${current.colorful ? "On" : "Off"}`, value: "colorful" },
             { title: `Reset countdown: ${current.showResetCountdown ? "On" : "Off"}`, value: "resetCountdown" },
             { title: `Reset credits: ${current.showResetCredits ? "On" : "Off"}`, value: "resetCredits" },
+            { title: `Notifications: ${current.notifications ? "On" : "Off"}`, value: "notifications" },
             { title: `Poll interval: ${current.pollIntervalSeconds}s`, value: "pollInterval" },
             { title: "Done", value: "done" },
           ],
@@ -108,6 +121,16 @@ export default Plugin.define({
         if (selected === "colorful") await saveSetting("colorful", !current.colorful)
         if (selected === "resetCountdown") await saveSetting("showResetCountdown", !current.showResetCountdown)
         if (selected === "resetCredits") await saveSetting("showResetCredits", !current.showResetCredits)
+        if (selected === "notifications") {
+          const enabled = !current.notifications
+          await saveSetting("notifications", enabled)
+          notifications.reset()
+          ctx.ui.toast.show({
+            title: "Codex limits",
+            message: `Notifications ${enabled ? "enabled" : "disabled"}`,
+            variant: enabled ? "success" : "info",
+          })
+        }
       }
     }
 
@@ -193,6 +216,7 @@ export default Plugin.define({
     })
     const stopSwitch = ctx.data.on("credential.switched", (event) => {
       if (event.data.integrationID !== "openai") return
+      notifications.reset()
       refresh.invalidate()
       updateLimits((draft) => {
         draft.status = "loading"

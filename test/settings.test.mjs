@@ -12,6 +12,7 @@ test("settings default to the current display and 90-second interval", () => {
     showResetCountdown: true,
     showResetCredits: true,
     colorful: true,
+    notifications: false,
     pollIntervalSeconds: 90,
   })
 })
@@ -26,6 +27,7 @@ test("normalizeSettings keeps valid values and defaults invalid values", () => {
       showResetCountdown: false,
       showResetCredits: false,
       colorful: false,
+      notifications: true,
       pollIntervalSeconds: 5,
     }),
     {
@@ -36,12 +38,14 @@ test("normalizeSettings keeps valid values and defaults invalid values", () => {
       showResetCountdown: false,
       showResetCredits: false,
       colorful: false,
+      notifications: true,
       pollIntervalSeconds: 5,
     },
   )
   assert.deepEqual(settings.normalizeSettings(null), settings.DEFAULT_SETTINGS)
   assert.equal(settings.normalizeSettings({ showResetCredits: "yes" }).showResetCredits, true)
   assert.equal(settings.normalizeSettings({ colorful: "no" }).colorful, true)
+  assert.equal(settings.normalizeSettings({ notifications: "yes" }).notifications, false)
   assert.equal(settings.normalizeSettings({ pollIntervalSeconds: 6 }).pollIntervalSeconds, 90)
 })
 
