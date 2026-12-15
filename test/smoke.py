@@ -39,6 +39,13 @@ with tempfile.TemporaryDirectory(prefix="codex-stats-smoke-") as directory:
     archive = home / json.loads(result.stdout)[0]["filename"]
     with tarfile.open(archive) as package:
         package.extractall(home, filter="data")
+    subprocess.run(
+        [
+            "npm", "install", "--prefix", str(home / "package"), "--omit=dev",
+            "--ignore-scripts", "--no-audit", "--no-fund",
+        ],
+        check=True, timeout=120,
+    )
 
     config = home / "config" / "opencode"
     config.mkdir(parents=True)
