@@ -10,7 +10,7 @@ reset times in the terminal sidebar.
 
 ## Requirements
 
-- OpenCode V2 (developed against 2.4.2).
+- OpenCode V2 (minimum 2.1.0; smoke-tested with 2.1.0 and 2.4.2).
 - An OpenAI account connected via `/connect` using **Codex browser (legacy)** or
   **Codex device code (legacy)**. **Sign in with ChatGPT** and **API key** are
   not supported by the current version.
